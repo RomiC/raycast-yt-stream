@@ -47,4 +47,4 @@ npm run lint    # ESLint, Prettier and manifest checks
 npm run build   # type-check and bundle every command
 ```
 
-Behaviour is specified in [`openspec/specs`](openspec/specs) — plain Markdown, one file per capability, validated with `npx @fission-ai/openspec validate --all`. Deeper reasoning lives in [`docs/DESIGN.md`](docs/DESIGN.md), and the original work breakdown in [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
+Behaviour is specified in [`openspec/specs`](openspec/specs) — plain Markdown, one file per capability, validated with `npx @fission-ai/openspec validate --all`. The reasoning behind it lives in [`openspec/changes/archive/2026-11-27-initial-implementation/design.md`](openspec/changes/archive/2026-11-27-initial-implementation/design.md).
