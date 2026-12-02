@@ -121,19 +121,12 @@ The thumbnail is derived from the video ID as `https://i.ytimg.com/vi/<videoId>/
 
 When no binary is available the UI routes to a dedicated screen rather than downloading silently:
 
-<<<<<<< HEAD
-
-- The swap is **not** a parallel path: only one fetcher runs at a time.
-- `lib/stream-source.ts` defines a single `fetchStreams(channel): Promise<Stream[]>` interface; `rss.ts` implements it now, a future `ytdlp.ts` would implement it later.
-  \=======
 - **Browse Streams** is the single entry point: when channels exist but the binary is missing, the command renders the setup screen itself instead of the grid, so no extra click is needed. Manage Channels deliberately stays focused on channel management.
 - The screen explains what yt-dlp is, where it comes from (GitHub releases), that the `SHA2-256SUMS` checksum is verified, its size (~37 MB), that an existing system binary is used instead, and that it can be deleted any time.
 - While downloading it reports progress in the detail text (`Downloading… 42% (15.4 MB of 36.0 MB)`), driven by the byte counter passed to `installYtDlp`.
 - On success it toasts and calls `onInstalled`, which revalidates the caller — as the root view of Browse Streams it is replaced by the grid, as a pushed view it pops back.
 
-> **Store caveat.** Downloading a binary at runtime may not satisfy Raycast Store review. For local use it is fine; a store build would have to require a user-installed yt-dlp.
->
-> > > > > > > f35cf5f (fixup! Chore: Init commit)
+> **Store readiness.** Raycast's guidelines accept binaries downloaded in the background as long as they come from a server the extension author does not control, with hash verification — "Binary downloaded or installed from a trusted location with additional integrity checking through hashes". Both conditions hold: the release comes from GitHub, and `SHA2-256SUMS` is checked before the binary is used.
 
 ---
 
@@ -163,7 +156,7 @@ A single screen, no channel-selection step:
 - The built-in search bar filters by title; each item also carries its channel name and state as `keywords`.
 - Empty states offer the way out: **Add Channel** and **Manage Channels** (which is where import lives), plus **Show All Streams** when only the filter is empty.
 - Primary action **Start Stream** runs on Enter, with no confirmation. The window stays open so another stream can be started.
-- The action shows one toast that turns from *Starting stream* into *Stream started* or *Could not start the stream*; the command also shows its progress bar while the request runs.
+- The action shows one toast that turns from _Starting stream_ into _Stream started_ or _Could not start the stream_; the command also shows its progress bar while the request runs.
 - Secondary actions: **Open in Browser** (`https://youtu.be/<id>`) and **Copy URL**, bound to `Keyboard.Shortcut.Common.Copy` — ⌘⇧C on macOS, Ctrl+Shift+C on Windows, which is why it does not clash with copying text from the search bar. Opening counts as a visit for frecency, so do starting a stream.
 
 **Start Stream** flow:
@@ -224,7 +217,7 @@ Import rules:
 
 ```
 src/
-  index.tsx              # Browse Streams command (single screen, still the WI-1 placeholder)
+  index.tsx              # Browse Streams command (grid, filters, start stream)
   manage-channels.tsx    # Manage Channels command (list, add, rename, remove)
   components/
     add-edit-channel-form.tsx  # shared add/rename form, pushed from other views
@@ -236,13 +229,12 @@ src/
     channel-io.ts        # serialize, parse, merge and write channel exports
     channel-resolver.ts  # URL, @handle or name → canonical Channel details
     ytdlp.ts             # yt-dlp bootstrap, install progress, fetchStreams()
-    stream-source.ts     # fetchStreams() interface (RSS now, yt-dlp later)
     api.ts               # startStream(videoId, serviceConfig)
-    text.ts              # XML/HTML entity decoding shared by scraper and feed parser
+    text.ts              # XML/HTML entity decoding for the channel scraper
     errors.ts            # user-facing error mapping
 ```
 
-Modules marked _planned_ do not exist yet; everything else is implemented.
+Every module listed above exists.
 
 ---
 
@@ -309,7 +301,7 @@ Browse Streams ──reads──────────────┤
 | --------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Channel storage | `LocalStorage` (JSON array)               | Native Raycast storage, no runtime dependency, simplest code, empty on first run. Trade-off: whole-list read-modify-write, no constraints or schema migrations.                                             |
 | UX              | Single combined stream list               | Raycast UI removes the need for a channel-selection step; filters cover navigation.                                                                                                                         |
-| Stream source   | yt-dlp (auto-downloaded)                  | The only source that reports an exact `live_status`. Trade-off: a runtime binary download, which the Store may reject.                                                                                      |
+| Stream source   | yt-dlp (auto-downloaded)                  | The only source that reports an exact `live_status`. The runtime download follows the Store guideline: third-party server plus hash verification.                                                           |
 | State model     | `StreamState` enum (`Live` / `Recording`) | Two states are enough for the product; `live_status` makes `Live` exact and `/streams` excludes ordinary uploads, so `Recording` means a finished stream.                                                   |
 | Token storage   | Raycast `password` preference             | Native, secure, no external CLI dependency.                                                                                                                                                                 |
 | Import/export   | File-based JSON, merge by ID              | Symmetric round-trip and a usable backup; imports are atomic and never overwrite existing channels. Trade-off: no clipboard path, no "replace all" mode, no conflict resolution beyond skipping duplicates. |
@@ -321,6 +313,6 @@ Browse Streams ──reads──────────────┤
 ## 12. Open questions for implementation
 
 1. **Storage growth.** `LocalStorage` holds the channel list as one JSON value. If streams or play history are ever persisted, revisit storage capacity and access patterns.
-2. **Store strategy.** `LocalStorage` is store-friendly, but the runtime yt-dlp download may not be. A store build would need either a user-installed yt-dlp or a different source (§5.4).
+2. **Store strategy.** `LocalStorage` is store-friendly and the yt-dlp download matches the published guideline (§5.4). Publishing would still mean shipping `package-lock.json` and passing review of the scraping behaviour.
 3. **Import conflict policy.** Current design merges and skips duplicates. Confirm that a "replace all" option is not needed, and whether importing should refresh `thumbnail` for channels that already exist.
 4. **Avatar preview.** Forms cannot render images, so the fetched avatar only appears in the channel list. Confirm that is enough, or whether add should end with a preview step.

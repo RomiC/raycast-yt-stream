@@ -4,24 +4,24 @@ Each work item (WI) is a small, independently reviewable slice. Items are ordere
 
 ## Work items at a glance
 
-| #     | Title                                             | Depends on | Size |
-| ----- | ------------------------------------------------- | ---------- | ---- |
-| WI-1  | Extension skeleton & preferences                  | —          | S    |
-| WI-2  | Domain types & error helpers                      | —          | S    |
-| WI-3  | Channel store (`channels.ts`)                     | WI-2       | S    |
-| WI-4  | Stream API client (`api.ts`)                      | WI-2       | S    |
-| WI-5  | Channel resolver (`channel-resolver.ts`)          | WI-2       | M    |
-| WI-6  | yt-dlp stream fetcher (`ytdlp.ts`)                | WI-2, WI-5 | M    |
-| WI-7  | Channel form (add & rename)                       | WI-3, WI-5 | M    |
-| WI-8  | Manage Channels command                           | WI-3, WI-7 | M    |
-| WI-9  | Browse Streams — list rendering                   | WI-3, WI-6 | L    |
-| WI-10 | Browse Streams — filters                          | WI-9       | S    |
-| WI-11 | Browse Streams — actions                          | WI-4, WI-9 | M    |
-| WI-12 | Polish & harden                                   | all        | M    |
-| WI-13 | Channel IO library (`channel-io.ts`)              | WI-3       | S    |
-| WI-14 | Export action on Manage Channels                  | WI-13      | S    |
-| WI-15 | Import form on Manage Channels                    | WI-13      | M    |
-| WI-16 | yt-dlp setup screen                               | WI-6       | S    |
+| #     | Title                                    | Depends on | Size |
+| ----- | ---------------------------------------- | ---------- | ---- |
+| WI-1  | Extension skeleton & preferences         | —          | S    |
+| WI-2  | Domain types & error helpers             | —          | S    |
+| WI-3  | Channel store (`channels.ts`)            | WI-2       | S    |
+| WI-4  | Stream API client (`api.ts`)             | WI-2       | S    |
+| WI-5  | Channel resolver (`channel-resolver.ts`) | WI-2       | M    |
+| WI-6  | yt-dlp stream fetcher (`ytdlp.ts`)       | WI-2, WI-5 | M    |
+| WI-7  | Channel form (add & rename)              | WI-3, WI-5 | M    |
+| WI-8  | Manage Channels command                  | WI-3, WI-7 | M    |
+| WI-9  | Browse Streams — list rendering          | WI-3, WI-6 | L    |
+| WI-10 | Browse Streams — filters                 | WI-9       | S    |
+| WI-11 | Browse Streams — actions                 | WI-4, WI-9 | M    |
+| WI-12 | Polish & harden                          | all        | M    |
+| WI-13 | Channel IO library (`channel-io.ts`)     | WI-3       | S    |
+| WI-14 | Export action on Manage Channels         | WI-13      | S    |
+| WI-15 | Import form on Manage Channels           | WI-13      | M    |
+| WI-16 | yt-dlp setup screen                      | WI-6       | S    |
 
 WI-4, WI-5, WI-6 are independent of each other and can be done in parallel once WI-2 exists. WI-13 to WI-15 are independent of the stream work and can be done at any point after WI-3.
 
