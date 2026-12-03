@@ -1,0 +1,17 @@
+schema: spec-driven
+
+context: |
+  Project: YouTube Stream — a Raycast extension
+  Runtime: Raycast extensions run on Node, bundled by `ray build` (Parcel)
+  Language: TypeScript, React for Raycast views
+  Package manager: npm (package-lock.json is committed)
+
+  Product language:
+  - Specs describe observable behaviour and the product contract, not internals
+  - Requirements use SHALL; scenarios use WHEN / THEN / AND
+  - Implementation detail belongs in changes/<id>/design.md
+
+  Constraints:
+  - macOS and Windows are both supported; use path.join and never hardcode separators
+  - The extension talks to a local `yt-stream` HTTP service configured by the user
+  - The API token is stored only in Raycast's password preference, and must never be logged, put in a URL, or echoed in an error
