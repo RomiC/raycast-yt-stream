@@ -10,18 +10,18 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
 import { AddEditChannelForm } from "./components/add-edit-channel-form";
 import { ImportChannelsForm } from "./components/import-channels-form";
 import { channelPageUrl } from "./lib/channel-resolver";
 import { exportChannelsToFile } from "./lib/channel-io";
 import { deleteChannel, listChannels } from "./lib/channels";
 import { toUserMessage } from "./lib/errors";
+import { useChannels } from "./hooks/use-channels";
 import type { Channel } from "./lib/types";
 
 export default function ManageChannels() {
   const { push } = useNavigation();
-  const { data: channels, isLoading, error, revalidate } = usePromise(listChannels);
+  const { data: channels, isLoading, error, revalidate } = useChannels();
 
   const openForm = (channel?: Channel) => push(<AddEditChannelForm channel={channel} />, revalidate);
 
