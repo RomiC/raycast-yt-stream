@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Toast, showToast } from "@raycast/api";
 import { useState } from "react";
 import { toUserMessage } from "../lib/errors";
 import { installYtDlp, type DownloadProgress } from "../lib/ytdlp";
@@ -29,8 +29,7 @@ function progressMarkdown(progress: DownloadProgress | undefined): string {
 }
 
 /** Setup screen for the yt-dlp binary: explains the download and reports its progress. */
-export function YtDlpInstall({ onInstalled }: { onInstalled?: () => void }) {
-  const { pop } = useNavigation();
+export function YtDlpInstall({ onInstalled }: { onInstalled: () => void }) {
   const [progress, setProgress] = useState<DownloadProgress>();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -40,8 +39,7 @@ export function YtDlpInstall({ onInstalled }: { onInstalled?: () => void }) {
     try {
       await installYtDlp(setProgress);
       await showToast({ style: Toast.Style.Success, title: "yt-dlp installed" });
-      onInstalled?.();
-      pop();
+      onInstalled();
     } catch (failure) {
       await showToast({
         style: Toast.Style.Failure,

@@ -36,7 +36,6 @@ Press **Enter** on a stream and it starts playing. **⌘⇧C** copies its link, 
 
 - **`RECORDING` means "already published"** — YouTube's stream list does not separate a finished live stream from an ordinary upload, and ordinary uploads are not listed here at all.
 - **No inline previews** — Raycast forms cannot render images, so a channel avatar is shown on the submit action and in the channel list rather than inside the form.
-- **No automated tests** — the behaviour was verified manually and with throwaway harnesses.
 
 ## Development
 
@@ -44,6 +43,8 @@ Press **Enter** on a stream and it starts playing. **⌘⇧C** copies its link, 
 npm install
 npm run dev     # open the extension in Raycast with hot reload
 npm run lint    # ESLint, Prettier and manifest checks
+npm test        # run automated tests
+npm run test:types  # type-check application and test code
 npm run build   # type-check and bundle every command
 ```
 
