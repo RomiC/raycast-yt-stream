@@ -10,6 +10,7 @@ context: |
   - Specs describe observable behaviour and the product contract, not internals
   - Requirements use SHALL; scenarios use WHEN / THEN / AND
   - Implementation detail belongs in changes/<id>/design.md
+  - Unit test suites mirror source paths: src/path/module.ts maps to tests/path/module.test.ts
 
   Constraints:
   - macOS and Windows are both supported; use path.join and never hardcode separators

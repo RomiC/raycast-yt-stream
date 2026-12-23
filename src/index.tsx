@@ -11,12 +11,13 @@ import {
   showToast,
 } from "@raycast/api";
 import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { YtDlpInstall } from "./components/ytdlp-install";
-import { getServiceConfig, startStream } from "./lib/api";
 import { useChannels } from "./hooks/use-channels";
+import { useYtdlpStatus } from "./hooks/use-ytdlp-status";
+import { getServiceConfig, startStream } from "./lib/api";
 import { toUserMessage } from "./lib/errors";
-import { fetchStreams, isYtDlpReady } from "./lib/ytdlp";
+import { loadStreams } from "./lib/load-streams";
 import { StreamState, type Channel, type Stream } from "./lib/types";
 
 const STATE_ORDER: Record<StreamState, number> = { [StreamState.Live]: 0, [StreamState.Recording]: 1 };
@@ -63,30 +64,37 @@ function groupStreams(streams: Stream[], dimension: GroupDimension): Group[] {
   return [...groups.values()];
 }
 
-type BrowseData = { streams: Stream[]; failedChannels: number; ytDlpReady: boolean };
-
-async function loadStreams(channels: Channel[]): Promise<BrowseData> {
-  if (channels.length > 0 && !(await isYtDlpReady())) {
-    return { streams: [], failedChannels: 0, ytDlpReady: false };
-  }
-
-  const results = await Promise.allSettled(channels.map((channel) => fetchStreams(channel)));
-
-  const streams = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
-  streams.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
-
-  const failedChannels = results.filter((result) => result.status === "rejected").length;
-  return { streams, failedChannels, ytDlpReady: true };
-}
-
 export default function BrowseStreams() {
   const { data: channels, isLoading: channelsLoading, error: channelsError } = useChannels();
-  if (channelsError) {
-    return <LoadErrorEmptyView title="Could not load your channels" error={channelsError} />;
+  const hasChannels = Boolean(channels?.length);
+  const {
+    data: ytDlpReady,
+    isLoading: ytDlpLoading,
+    error: ytDlpError,
+    revalidate: checkYtDlp,
+  } = useYtdlpStatus(hasChannels);
+
+  if (channelsLoading || ytDlpLoading) {
+    return <Grid isLoading />;
   }
-  if (channelsLoading || !channels) return <Grid isLoading />;
-  if (channels.length === 0) {
+
+  const error = channelsError ?? ytDlpError;
+  if (error) {
+    return (
+      <LoadErrorEmptyView
+        title={channelsError ? "Could not load your channels" : "Could not load your streams"}
+        error={error}
+        onRetry={channelsError ? undefined : checkYtDlp}
+      />
+    );
+  }
+
+  if (!channels?.length) {
     return <NoChannelsEmptyView />;
+  }
+
+  if (!ytDlpReady) {
+    return <YtDlpInstall onInstalled={checkYtDlp} />;
   }
 
   return <BrowseGrid channels={channels} />;
@@ -94,17 +102,18 @@ export default function BrowseStreams() {
 
 function BrowseGrid({ channels }: { channels: Channel[] }) {
   const [filter, setFilter] = useState<Filter>(ANY_FILTER);
-  const { data, isLoading, error, revalidate } = useCachedPromise(loadStreams, [channels], {
-    onData: (result) => {
-      if (result.failedChannels > 0) {
-        showToast({
-          style: Toast.Style.Failure,
-          title: `${result.failedChannels} channel(s) could not be loaded`,
-          message: "The other channels are still shown.",
-        });
-      }
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    (currentChannels: Channel[]) => {
+      const signal = abortable.current!.signal;
+      return loadStreams(currentChannels, signal);
     },
-  });
+    [channels],
+    {
+      abortable,
+      onError: () => undefined,
+    },
+  );
 
   // Streams the user opens often float to the top; the rest keep the live-first order.
   const { data: streams, visitItem } = useFrecencySorting(data?.streams, {
@@ -136,12 +145,8 @@ function BrowseGrid({ channels }: { channels: Channel[] }) {
     }
   }
 
-  if (error) {
-    return <LoadErrorEmptyView title="Could not load your streams" error={error} />;
-  }
-
-  if (!isLoading && data?.ytDlpReady === false) {
-    return <YtDlpInstall onInstalled={revalidate} />;
+  if (error && !isLoading) {
+    return <LoadErrorEmptyView title="Could not load your streams" error={error} onRetry={revalidate} />;
   }
 
   const visible = streams.filter(
@@ -150,6 +155,7 @@ function BrowseGrid({ channels }: { channels: Channel[] }) {
       (filter.channelId === null || stream.channelId === filter.channelId),
   );
   const groups = groupStreams(visible, filter.channelId ? "state" : "channel");
+
   return (
     <Grid
       isLoading={isLoading || isStarting}
@@ -252,13 +258,20 @@ function StreamFilter({
   );
 }
 
-function LoadErrorEmptyView({ title, error }: { title: string; error: unknown }) {
+function LoadErrorEmptyView({ title, error, onRetry }: { title: string; error: unknown; onRetry?: () => void }) {
   return (
     <Grid>
       <Grid.EmptyView
         icon={Icon.Warning}
         title={title}
-        description={`${toUserMessage(error)} Reopen Browse Streams to try again.`}
+        description={onRetry ? toUserMessage(error) : `${toUserMessage(error)} Reopen Browse Streams to try again.`}
+        actions={
+          onRetry ? (
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
+            </ActionPanel>
+          ) : undefined
+        }
       />
     </Grid>
   );
