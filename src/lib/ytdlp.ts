@@ -9,7 +9,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { channelPageUrl } from "./channel-resolver";
-import { UserError } from "./errors";
+import { isAbortError, UserError } from "./errors";
 import { StreamState, type Channel, type Stream } from "./types";
 
 const run = promisify(execFile);
@@ -29,24 +29,28 @@ function localBinaryPath(): string {
 
 let systemBinary: boolean | undefined;
 
-async function hasSystemYtDlp(): Promise<boolean> {
+async function hasSystemYtDlp(signal: AbortSignal): Promise<boolean> {
   if (systemBinary === undefined) {
-    systemBinary = await run("yt-dlp", ["--version"], { timeout: 10_000 }).then(
-      () => true,
-      () => false,
-    );
+    try {
+      await run("yt-dlp", ["--version"], { timeout: 10_000, signal });
+      systemBinary = true;
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      systemBinary = false;
+    }
   }
   return systemBinary;
 }
 
 /** True when a usable yt-dlp already exists, so the setup screen can be skipped. */
-export async function isYtDlpReady(): Promise<boolean> {
-  return (await hasSystemYtDlp()) || existsSync(localBinaryPath());
+export async function isYtDlpReady(signal: AbortSignal): Promise<boolean> {
+  signal.throwIfAborted();
+  return (await hasSystemYtDlp(signal)) || existsSync(localBinaryPath());
 }
 
 /** Never downloads on its own: the user must approve the download from the setup screen. */
-async function resolveYtDlp(): Promise<string> {
-  if (await hasSystemYtDlp()) {
+async function resolveYtDlp(signal: AbortSignal): Promise<string> {
+  if (await hasSystemYtDlp(signal)) {
     return "yt-dlp";
   }
 
@@ -137,23 +141,31 @@ async function download(
   return hash.digest("hex");
 }
 
-/** Streams for one channel, as reported by yt-dlp's flat playlist mode. Retried once on failure. */
-export async function fetchStreams(channel: Channel): Promise<Stream[]> {
-  const binary = await resolveYtDlp();
-  const url = `${channelPageUrl(channel.channelId)}/streams`;
-  const args = ["--flat-playlist", "--dump-json", "--playlist-end", String(PLAYLIST_LIMIT), url];
+export async function fetchStreamsBatch(channels: Channel[], signal: AbortSignal): Promise<Stream[]> {
+  signal.throwIfAborted();
+  if (channels.length === 0) return [];
+  const binary = await resolveYtDlp(signal);
+  const args = [
+    "--flat-playlist",
+    "--dump-json",
+    "--ignore-errors",
+    "--playlist-end",
+    String(PLAYLIST_LIMIT),
+    ...channels.map((channel) => `${channelPageUrl(channel.channelId)}/streams`),
+  ];
+  const { stdout } = await run(binary, args, { signal, timeout: EXEC_TIMEOUT_MS, maxBuffer: MAX_BUFFER });
 
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const { stdout } = await run(binary, args, { maxBuffer: MAX_BUFFER, timeout: EXEC_TIMEOUT_MS });
-      return parseStreams(stdout, channel);
-    } catch (error) {
-      lastError = error;
-    }
+  const channelsById = new Map(channels.map((channel) => [channel.channelId, channel]));
+  const streams: Stream[] = [];
+  for (const line of stdout.split("\n")) {
+    if (!line.trim()) continue;
+    const entry = JSON.parse(line) as { playlist_id?: unknown };
+    const channel = typeof entry.playlist_id === "string" ? channelsById.get(entry.playlist_id) : undefined;
+    const stream = channel && parseStreams(line, channel)[0];
+    if (!stream) throw new Error("Batch stream fetch returned invalid output.");
+    streams.push(stream);
   }
-
-  throw new UserError("network", `Could not load streams for ${channel.name}.`, { cause: lastError });
+  return streams;
 }
 
 export function parseStreams(output: string, channel: Channel): Stream[] {
